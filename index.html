@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>優先度マトリクス</title>
+<style>
+:root {
+  --bg: #EDECEA;
+  --surface: #FFFFFF;
+  --border: #E0DDD8;
+  --text: #272724;
+  --text-muted: #9A9893;
+  --accent: #1A1A18;
+
+  --q-a-bg: linear-gradient(135deg, #FFF2EE 0%, #FDEAE3 100%);
+  --q-b-bg: linear-gradient(135deg, #F2F0FF 0%, #EAE7FD 100%);
+  --q-c-bg: linear-gradient(135deg, #E8F8F0 0%, #D8F2E6 100%);
+  --q-d-bg: linear-gradient(135deg, #F5F4F0 0%, #ECEAE4 100%);
+
+  --chip-a-bg: #FFE2D8; --chip-a-border: #E05C32; --chip-a-text: #7A2510;
+  --chip-b-bg: #E5E1FD; --chip-b-border: #7C73DE; --chip-b-text: #3B2E9A;
+  --chip-c-bg: #BEEFD8; --chip-c-border: #1E9E76; --chip-c-text: #095041;
+  --chip-d-bg: #E6E5E0; --chip-d-border: #9A9790; --chip-d-text: #4A4844;
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 14px rgba(0,0,0,0.09), 0 2px 4px rgba(0,0,0,0.05);
+  --shadow-lg: 0 10px 28px rgba(0,0,0,0.13), 0 4px 8px rgba(0,0,0,0.07);
+  --shadow-focus: 0 0 0 3px rgba(120,120,120,0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181816; --surface: #1E1E1C; --border: #2E2E2A;
+    --text: #E4E2D8; --text-muted: #565450; --accent: #E4E2D8;
+    --q-a-bg: linear-gradient(135deg, #2E1208, #3A1508);
+    --q-b-bg: linear-gradient(135deg, #16122E, #1A1538);
+    --q-c-bg: linear-gradient(135deg, #062818, #083020);
+    --q-d-bg: linear-gradient(135deg, #1C1C19, #222220);
+    --chip-a-bg: #4A1A0C; --chip-a-border: #D85A30; --chip-a-text: #F5C4B3;
+    --chip-b-bg: #1F1856; --chip-b-border: #7F77DD; --chip-b-text: #CECBF6;
+    --chip-c-bg: #073326; --chip-c-border: #1D9E75; --chip-c-text: #9FE1CB;
+    --chip-d-bg: #2A2A26; --chip-d-border: #6A6860; --chip-d-text: #B4B2A9;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', sans-serif;
+  background: var(--bg);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 16px 48px;
+}
+
+/* ── Header ── */
+.header {
+  width: 100%; max-width: 660px;
+  display: flex; align-items: baseline; gap: 10px;
+  margin-bottom: 16px;
+}
+h1 { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+.subtitle { font-size: 12px; color: var(--text-muted); }
+
+/* ── Shared button base ── */
+.btn {
+  font-size: 12.5px; font-weight: 600;
+  padding: 7px 14px;
+  border: 1.5px solid var(--border); border-radius: 9px;
+  background: var(--surface); color: var(--text);
+  cursor: pointer; white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.15s, box-shadow 0.15s, transform 0.08s;
+  font-family: inherit; line-height: 1;
+}
+.btn:hover { background: var(--bg); box-shadow: var(--shadow-md); }
+.btn:active { transform: scale(0.95); }
+.btn-primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.btn-primary:hover { opacity: 0.82; background: var(--accent); }
+.btn-danger { color: #C03020; border-color: #E8C0BC; }
+.btn-danger:hover { background: #FFF0EE; }
+
+/* ── Task toolbar ── */
+.toolbar {
+  display: flex; gap: 8px; align-items: center;
+  margin-bottom: 8px; flex-wrap: wrap;
+  width: 100%; max-width: 660px;
+}
+.toolbar input {
+  flex: 1; min-width: 150px; font-size: 13px;
+  padding: 8px 13px;
+  border: 1.5px solid var(--border); border-radius: 9px;
+  background: var(--surface); color: var(--text);
+  outline: none; box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+  font-family: inherit;
+}
+.toolbar input:focus {
+  border-color: #888;
+  box-shadow: var(--shadow-focus), var(--shadow-sm);
+}
+.toolbar input::placeholder { color: var(--text-muted); }
+.save-indicator {
+  font-size: 11px; color: var(--text-muted);
+  display: flex; align-items: center; gap: 5px;
+  transition: opacity 0.4s; margin-left: 2px;
+}
+.save-dot { width: 6px; height: 6px; border-radius: 50%; background: #4CAF50; flex-shrink: 0; }
+
+/* ── Project bar ── */
+.proj-bar {
+  display: flex; gap: 7px; align-items: center;
+  flex-wrap: wrap;
+  width: 100%; max-width: 660px;
+  padding: 9px 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 14px;
+}
+.proj-icon { font-size: 14px; margin-right: 2px; user-select: none; flex-shrink: 0; }
+
+.proj-select-wrap { position: relative; display: flex; align-items: center; }
+.proj-select {
+  appearance: none; -webkit-appearance: none;
+  font-size: 13px; font-weight: 700;
+  color: var(--text); background: var(--bg);
+  border: 1.5px solid var(--border); border-radius: 8px;
+  padding: 5px 28px 5px 10px;
+  cursor: pointer; outline: none;
+  box-shadow: var(--shadow-sm);
+  max-width: 180px;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+.proj-select:focus { border-color: #888; }
+.proj-select-arrow {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  pointer-events: none; font-size: 10px; color: var(--text-muted);
+}
+
+.proj-sep {
+  width: 1px; height: 20px; background: var(--border);
+  flex-shrink: 0; margin: 0 2px;
+}
+
+/* Import label as button */
+.btn-file { position: relative; overflow: hidden; }
+.btn-file input[type=file] {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer;
+}
+
+/* ── Canvas outer ── */
+.canvas-outer { width: 100%; max-width: 660px; }
+.canvas-wrap { display: flex; align-items: stretch; gap: 8px; }
+.y-axis {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: space-between; width: 22px; padding: 6px 0;
+}
+.y-axis span { font-size: 10px; color: var(--text-muted); font-weight: 600; }
+.y-label { writing-mode: vertical-rl; font-size: 10px; letter-spacing: 0.14em; color: var(--text-muted); font-weight: 500; }
+
+/* ── Canvas ── */
+.canvas {
+  position: relative; width: 100%; aspect-ratio: 1 / 1;
+  border: 1.5px solid var(--border); border-radius: 16px;
+  overflow: hidden; cursor: default; background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.q-bg { position: absolute; width: 50%; height: 50%; }
+.q-tl { top: 0; left: 0; background: var(--q-b-bg); }
+.q-tr { top: 0; right: 0; background: var(--q-a-bg); }
+.q-bl { bottom: 0; left: 0; background: var(--q-c-bg); }
+.q-br { bottom: 0; right: 0; background: var(--q-d-bg); }
+.axis-h { position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--border); }
+.axis-v { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--border); }
+
+.q-label { position: absolute; pointer-events: none; user-select: none; }
+.q-badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+  padding: 3px 8px; border-radius: 6px;
+}
+.q-label.tl { top: 9px; left: 9px; }
+.q-label.tr { top: 9px; right: 9px; text-align: right; }
+.q-label.bl { bottom: 9px; left: 9px; }
+.q-label.br { bottom: 9px; right: 9px; text-align: right; }
+.q-label.tl .q-badge { background: rgba(124,115,222,0.15); color: #4A42A0; }
+.q-label.tr .q-badge { background: rgba(224,92,50,0.15); color: #A0300A; }
+.q-label.bl .q-badge { background: rgba(30,158,117,0.15); color: #0C6248; }
+.q-label.br .q-badge { background: rgba(100,98,94,0.12); color: #605E58; }
+@media (prefers-color-scheme: dark) {
+  .q-label.tl .q-badge { background: rgba(127,119,221,0.2); color: #AFA9EC; }
+  .q-label.tr .q-badge { background: rgba(216,90,48,0.2); color: #F0997B; }
+  .q-label.bl .q-badge { background: rgba(29,158,117,0.2); color: #5DCAA5; }
+  .q-label.br .q-badge { background: rgba(180,178,169,0.15); color: #B4B2A9; }
+}
+
+/* ── Tasks ── */
+.task {
+  position: absolute; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 9px; border-radius: 100px;
+  font-size: 12px; font-weight: 600;
+  cursor: grab; user-select: none; white-space: nowrap;
+  border: 1.5px solid transparent;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s; z-index: 1; font-family: inherit;
+}
+.task:hover:not(.task-editing) { box-shadow: var(--shadow-md); }
+.task.selected { box-shadow: 0 0 0 2.5px var(--text), var(--shadow-md); }
+.task.is-dragging { cursor: grabbing; box-shadow: var(--shadow-lg); z-index: 100; transition: none; }
+.score-badge { font-size: 9.5px; font-weight: 800; opacity: 0.65; min-width: 16px; text-align: center; letter-spacing: -0.02em; }
+.task-lbl { cursor: inherit; }
+.task-edit-input {
+  border: none; background: transparent;
+  font-size: 12px; font-weight: 600; color: inherit;
+  outline: none; min-width: 40px; max-width: 130px;
+  font-family: inherit; cursor: text; padding: 0;
+}
+.x-btn {
+  display: none; width: 15px; height: 15px; border-radius: 50%;
+  border: none; background: rgba(0,0,0,0.16); color: inherit;
+  font-size: 11px; line-height: 1; cursor: pointer; flex-shrink: 0;
+  padding: 0; align-items: center; justify-content: center; transition: background 0.12s;
+}
+.task.selected .x-btn { display: flex; }
+.x-btn:hover { background: rgba(0,0,0,0.32); }
+
+/* ── X-axis row ── */
+.x-axis-row { display: flex; justify-content: space-between; padding: 5px 8px 0; margin-top: 4px; }
+.x-axis-row span { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+.x-axis-center { font-size: 9px; letter-spacing: 0.1em; }
+
+/* ── Stats panel ── */
+.stats-panel {
+  width: 100%; max-width: 660px;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 8px; margin-top: 14px;
+}
+.stat-card {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 12px; padding: 10px 12px 9px;
+  box-shadow: var(--shadow-sm);
+  display: flex; flex-direction: column; gap: 1px;
+  transition: box-shadow 0.2s;
+}
+.stat-card:hover { box-shadow: var(--shadow-md); }
+.stat-key { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
+.stat-name { font-size: 9.5px; color: var(--text-muted); margin-bottom: 4px; }
+.stat-num { font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.stat-unit { font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+.stat-card.a .stat-key { color: #A0300A; } .stat-card.a .stat-num { color: #C0381A; }
+.stat-card.b .stat-key { color: #4A42A0; } .stat-card.b .stat-num { color: #5A50B8; }
+.stat-card.c .stat-key { color: #0C6248; } .stat-card.c .stat-num { color: #159970; }
+.stat-card.d .stat-key { color: #605E58; } .stat-card.d .stat-num { color: #7A7874; }
+@media (prefers-color-scheme: dark) {
+  .stat-card.a .stat-key { color: #F0997B; } .stat-card.a .stat-num { color: #F5C4B3; }
+  .stat-card.b .stat-key { color: #AFA9EC; } .stat-card.b .stat-num { color: #CECBF6; }
+  .stat-card.c .stat-key { color: #5DCAA5; } .stat-card.c .stat-num { color: #9FE1CB; }
+  .stat-card.d .stat-key { color: #B4B2A9; } .stat-card.d .stat-num { color: #D3D1C7; }
+}
+
+.hint { font-size: 11px; color: var(--text-muted); margin-top: 14px; text-align: center; line-height: 1.7; }
+
+@media (max-width: 440px) {
+  .stats-panel { grid-template-columns: repeat(2, 1fr); }
+  .proj-bar { gap: 6px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>優先度マトリクス</h1>
+  <span class="subtitle">重要度 × 緊急度</span>
+</div>
+
+<div class="canvas-outer">
+
+  <!-- ── Task toolbar ── -->
+  <div class="toolbar">
+    <input id="tinput" type="text" placeholder="タスクを入力..." maxlength="20">
+    <button class="btn btn-primary" onclick="addTask()">＋ 追加</button>
+    <button class="btn" onclick="resetDefault()">リセット</button>
+    <span class="save-indicator" id="save-ind">
+      <span class="save-dot"></span>保存済み
+    </span>
+  </div>
+
+  <!-- ── Project bar ── -->
+  <div class="proj-bar">
+    <span class="proj-icon">📁</span>
+    <div class="proj-select-wrap">
+      <select class="proj-select" id="proj-select" onchange="switchProject(this.value)"></select>
+      <span class="proj-select-arrow">▼</span>
+    </div>
+    <button class="btn" onclick="newProject()" title="新しいプロジェクトを作成">＋ 新規</button>
+    <button class="btn" onclick="renameProject()" title="現在のプロジェクト名を変更">名前変更</button>
+    <button class="btn btn-danger" onclick="deleteProject()" title="現在のプロジェクトを削除">削除</button>
+    <span class="proj-sep"></span>
+    <button class="btn" onclick="exportProject()" title="現在の状態をJSONファイルに書き出し">📤 書き出し</button>
+    <label class="btn btn-file" title="JSONファイルから読み込み">
+      📥 読み込み
+      <input type="file" accept=".json" onchange="importProject(this)">
+    </label>
+  </div>
+
+  <!-- ── Matrix canvas ── -->
+  <div class="canvas-wrap">
+    <div class="y-axis">
+      <span>高</span>
+      <span class="y-label">重要度</span>
+      <span>低</span>
+    </div>
+    <div style="flex:1;">
+      <div class="canvas" id="canvas">
+        <div class="q-bg q-tl"></div><div class="q-bg q-tr"></div>
+        <div class="q-bg q-bl"></div><div class="q-bg q-br"></div>
+        <div class="axis-h"></div><div class="axis-v"></div>
+        <div class="q-label tl"><span class="q-badge">B　計画してやる</span></div>
+        <div class="q-label tr"><span class="q-badge">A　今すぐやる</span></div>
+        <div class="q-label bl"><span class="q-badge">C　任せる</span></div>
+        <div class="q-label br"><span class="q-badge">D　後回し</span></div>
+      </div>
+      <div class="x-axis-row">
+        <span>緊急でない</span>
+        <span class="x-axis-center">← 緊急度 →</span>
+        <span>緊急</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Stats ── -->
+  <div class="stats-panel">
+    <div class="stat-card a">
+      <span class="stat-key">A</span><span class="stat-name">今すぐやる</span>
+      <span class="stat-num" id="stat-a">0</span><span class="stat-unit">件</span>
+    </div>
+    <div class="stat-card b">
+      <span class="stat-key">B</span><span class="stat-name">計画してやる</span>
+      <span class="stat-num" id="stat-b">0</span><span class="stat-unit">件</span>
+    </div>
+    <div class="stat-card c">
+      <span class="stat-key">C</span><span class="stat-name">任せる</span>
+      <span class="stat-num" id="stat-c">0</span><span class="stat-unit">件</span>
+    </div>
+    <div class="stat-card d">
+      <span class="stat-key">D</span><span class="stat-name">後回し</span>
+      <span class="stat-num" id="stat-d">0</span><span class="stat-unit">件</span>
+    </div>
+  </div>
+
+  <div class="hint">
+    ドラッグで自由配置 · タップで選択 → × で削除 · ダブルクリックで編集<br>
+    プロジェクトごとに状態を保存 · JSON書き出し／読み込みで共有可
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   Data & Constants
+================================================================ */
+const PROJECTS_KEY = 'priority_matrix_projects_v1';
+
+const COLORS_LIGHT = {
+  tr: { bg:'#FFE2D8', border:'#E05C32', text:'#7A2510' },
+  tl: { bg:'#E5E1FD', border:'#7C73DE', text:'#3B2E9A' },
+  bl: { bg:'#BEEFD8', border:'#1E9E76', text:'#095041' },
+  br: { bg:'#E6E5E0', border:'#9A9790', text:'#4A4844' },
+};
+const COLORS_DARK = {
+  tr: { bg:'#4A1A0C', border:'#D85A30', text:'#F5C4B3' },
+  tl: { bg:'#1F1856', border:'#7F77DD', text:'#CECBF6' },
+  bl: { bg:'#073326', border:'#1D9E75', text:'#9FE1CB' },
+  br: { bg:'#2A2A26', border:'#6A6860', text:'#B4B2A9' },
+};
+const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+
+const DEFAULT_TASKS = [
+  {id:'t1', text:'クレーム対応',    px:80, py:20},
+  {id:'t2', text:'見積書の作成',    px:70, py:35},
+  {id:'t3', text:'締め切り直前',    px:88, py:30},
+  {id:'t4', text:'工程管理',        px:25, py:18},
+  {id:'t5', text:'工事計画',        px:15, py:28},
+  {id:'t6', text:'安全書類整備',    px:35, py:12},
+  {id:'t7', text:'業務改善',        px:20, py:40},
+  {id:'t8', text:'現場の進捗管理',  px:75, py:65},
+  {id:'t9', text:'出退勤管理',      px:62, py:72},
+  {id:'t10',text:'写真の整理',      px:30, py:80},
+  {id:'t11',text:'データ整理',      px:20, py:72},
+  {id:'t12',text:'発注材料確認',    px:40, py:68},
+];
+
+/* ================================================================
+   State
+================================================================ */
+let allProjects   = {};   // { name: { tasks, idCounter } }
+let currentProject = 'デフォルト';
+let tasks = [], idCounter = 200, selected = null;
+let dragging = null, dragOffset = {x:0,y:0}, hasMoved = false, saveTimer = null;
+
+const canvas  = document.getElementById('canvas');
+const saveInd = document.getElementById('save-ind');
+
+/* ================================================================
+   Helpers
+================================================================ */
+function getQuad(px, py) {
+  return py < 50 ? (px >= 50 ? 'tr' : 'tl') : (px >= 50 ? 'br' : 'bl');
+}
+function getColors(px, py) { return (dark ? COLORS_DARK : COLORS_LIGHT)[getQuad(px, py)]; }
+function calcScore(px, py) {
+  return Math.round(((100 - py) / 100 * 0.6 + px / 100 * 0.4) * 100);
+}
+
+/* ================================================================
+   Stats
+================================================================ */
+function updateStats() {
+  const c = {tr:0, tl:0, bl:0, br:0};
+  tasks.forEach(t => c[getQuad(t.px, t.py)]++);
+  document.getElementById('stat-a').textContent = c.tr;
+  document.getElementById('stat-b').textContent = c.tl;
+  document.getElementById('stat-c').textContent = c.bl;
+  document.getElementById('stat-d').textContent = c.br;
+}
+
+/* ================================================================
+   Save / Load  (project-aware)
+================================================================ */
+function persistAll() {
+  clearTimeout(saveTimer);
+  saveInd.style.opacity = '0.35';
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify({
+        projects: allProjects,
+        current: currentProject
+      }));
+    } catch(e) {}
+    saveInd.style.opacity = '1';
+  }, 600);
+}
+
+// Snapshot current canvas into allProjects then persist
+function saveState() {
+  allProjects[currentProject] = {
+    tasks: JSON.parse(JSON.stringify(tasks)),
+    idCounter,
+  };
+  persistAll();
+}
+
+function initProjects() {
+  try {
+    const raw = localStorage.getItem(PROJECTS_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      allProjects    = data.projects || {};
+      currentProject = data.current  || Object.keys(allProjects)[0] || 'デフォルト';
+    }
+  } catch(e) {}
+
+  if (Object.keys(allProjects).length === 0) {
+    allProjects['デフォルト'] = {
+      tasks: JSON.parse(JSON.stringify(DEFAULT_TASKS)),
+      idCounter: 200,
+    };
+    currentProject = 'デフォルト';
+  }
+}
+
+/* ================================================================
+   Render canvas from project data
+================================================================ */
+function renderProject(name) {
+  canvas.querySelectorAll('.task').forEach(el => el.remove());
+  const data = allProjects[name];
+  tasks     = JSON.parse(JSON.stringify(data.tasks     || []));
+  idCounter = data.idCounter || 200;
+  selected  = null;
+  tasks.forEach(t => createEl(t));
+  updateStats();
+  updateProjSelect();
+}
+
+/* ================================================================
+   Project UI
+================================================================ */
+function updateProjSelect() {
+  const sel = document.getElementById('proj-select');
+  sel.innerHTML = '';
+  Object.keys(allProjects).sort().forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    opt.selected = (name === currentProject);
+    sel.appendChild(opt);
+  });
+}
+
+function switchProject(name) {
+  if (name === currentProject) return;
+  saveState();            // save current before switching
+  currentProject = name;
+  renderProject(name);
+}
+
+function newProject() {
+  const name = prompt('新しいプロジェクト名を入力してください：', '新しいプロジェクト');
+  if (!name || !name.trim()) return;
+  const n = name.trim();
+  if (allProjects[n]) { alert(`「${n}」はすでに存在します。`); return; }
+  saveState();
+  allProjects[n] = { tasks: JSON.parse(JSON.stringify(DEFAULT_TASKS)), idCounter: 200 };
+  currentProject = n;
+  renderProject(n);
+  saveState();
+}
+
+function renameProject() {
+  const newName = prompt('新しい名前を入力してください：', currentProject);
+  if (!newName || !newName.trim()) return;
+  const n = newName.trim();
+  if (n === currentProject) return;
+  if (allProjects[n]) { alert(`「${n}」はすでに存在します。`); return; }
+  allProjects[n] = allProjects[currentProject];
+  delete allProjects[currentProject];
+  currentProject = n;
+  updateProjSelect();
+  persistAll();
+}
+
+function deleteProject() {
+  const keys = Object.keys(allProjects);
+  if (keys.length <= 1) { alert('最後のプロジェクトは削除できません。'); return; }
+  if (!confirm(`「${currentProject}」を削除しますか？この操作は元に戻せません。`)) return;
+  delete allProjects[currentProject];
+  currentProject = Object.keys(allProjects).sort()[0];
+  renderProject(currentProject);
+  persistAll();
+}
+
+/* ================================================================
+   Export / Import
+================================================================ */
+function exportProject() {
+  const payload = {
+    project: currentProject,
+    tasks:   JSON.parse(JSON.stringify(tasks)),
+    idCounter,
+    exportedAt: new Date().toISOString(),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  const date = new Date().toLocaleDateString('ja-JP').replace(/\//g, '-');
+  a.download = `${currentProject}_${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importProject(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data.tasks)) throw new Error('invalid');
+
+      // Determine unique name
+      const base = data.project || file.name.replace(/\.json$/i, '');
+      let finalName = base;
+      let n = 1;
+      while (allProjects[finalName]) finalName = `${base} (${n++})`;
+
+      saveState();
+      allProjects[finalName] = {
+        tasks: data.tasks,
+        idCounter: data.idCounter || 200,
+      };
+      currentProject = finalName;
+      renderProject(finalName);
+      persistAll();
+      alert(`「${finalName}」として読み込みました。`);
+    } catch(err) {
+      alert('読み込みに失敗しました。正しい形式のJSONファイルか確認してください。');
+    }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* ================================================================
+   Task element
+================================================================ */
+function applyColor(el, px, py) {
+  const c = getColors(px, py);
+  el.style.background  = c.bg;
+  el.style.borderColor = c.border;
+  el.style.color       = c.text;
+}
+
+function createEl(task) {
+  const el = document.createElement('div');
+  el.className  = 'task';
+  el.dataset.id = task.id;
+  el.style.left = task.px + '%';
+  el.style.top  = task.py + '%';
+  applyColor(el, task.px, task.py);
+
+  const badge = document.createElement('span');
+  badge.className   = 'score-badge';
+  badge.textContent = calcScore(task.px, task.py);
+
+  const lbl = document.createElement('span');
+  lbl.className   = 'task-lbl';
+  lbl.textContent = task.text;
+
+  const xbtn = document.createElement('button');
+  xbtn.className = 'x-btn';
+  xbtn.innerHTML = '&times;';
+  xbtn.addEventListener('click', e => { e.stopPropagation(); removeTask(task.id); });
+
+  el.appendChild(badge);
+  el.appendChild(lbl);
+  el.appendChild(xbtn);
+
+  el.addEventListener('pointerdown', e => { if (e.target !== xbtn) startDrag(e, task.id, el); });
+  el.addEventListener('click',       e => { if (e.target !== xbtn && !hasMoved) selectTask(task.id); });
+  lbl.addEventListener('dblclick',   e => { e.stopPropagation(); startEdit(task, lbl, el); });
+
+  canvas.appendChild(el);
+}
+
+/* ── Inline edit ── */
+function startEdit(task, lbl, el) {
+  el.classList.add('task-editing');
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'task-edit-input';
+  inp.value = task.text; inp.maxLength = 20;
+  inp.style.width = Math.max(44, lbl.offsetWidth + 4) + 'px';
+  lbl.replaceWith(inp);
+  inp.focus(); inp.select();
+
+  function commit() {
+    const txt = inp.value.trim() || task.text;
+    task.text = txt;
+    const newLbl = document.createElement('span');
+    newLbl.className = 'task-lbl';
+    newLbl.textContent = txt;
+    newLbl.addEventListener('dblclick', e => { e.stopPropagation(); startEdit(task, newLbl, el); });
+    inp.replaceWith(newLbl);
+    el.classList.remove('task-editing');
+    saveState();
+  }
+  inp.addEventListener('blur', commit);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  { e.preventDefault(); inp.blur(); }
+    if (e.key === 'Escape') { inp.value = task.text; inp.blur(); }
+    e.stopPropagation();
+  });
+}
+
+/* ── Select / Remove ── */
+function selectTask(id) {
+  selected = selected === id ? null : id;
+  document.querySelectorAll('.task').forEach(el => el.classList.toggle('selected', el.dataset.id === selected));
+}
+function removeTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  document.querySelector(`.task[data-id="${id}"]`)?.remove();
+  if (selected === id) selected = null;
+  updateStats(); saveState();
+}
+
+/* ── Drag ── */
+function startDrag(e, id, el) {
+  e.preventDefault();
+  hasMoved = false; dragging = id;
+  const r = el.getBoundingClientRect();
+  dragOffset.x = e.clientX - r.left - r.width / 2;
+  dragOffset.y = e.clientY - r.top  - r.height / 2;
+  el.setPointerCapture(e.pointerId);
+  el.classList.add('is-dragging');
+  el.addEventListener('pointermove',   onMove);
+  el.addEventListener('pointerup',     onUp);
+  el.addEventListener('pointercancel', onUp);
+}
+function onMove(e) {
+  if (!dragging) return;
+  hasMoved = true;
+  const r  = canvas.getBoundingClientRect();
+  const px = Math.min(97, Math.max(3, (e.clientX - dragOffset.x - r.left) / r.width  * 100));
+  const py = Math.min(97, Math.max(3, (e.clientY - dragOffset.y - r.top)  / r.height * 100));
+  const task = tasks.find(t => t.id === dragging);
+  if (!task) return;
+  task.px = px; task.py = py;
+  const el = document.querySelector(`.task[data-id="${dragging}"]`);
+  if (el) {
+    el.style.left = px + '%'; el.style.top = py + '%';
+    applyColor(el, px, py);
+    const b = el.querySelector('.score-badge');
+    if (b) b.textContent = calcScore(px, py);
+  }
+}
+function onUp() {
+  const el = document.querySelector(`.task[data-id="${dragging}"]`);
+  if (el) {
+    el.classList.remove('is-dragging');
+    el.removeEventListener('pointermove',   onMove);
+    el.removeEventListener('pointerup',     onUp);
+    el.removeEventListener('pointercancel', onUp);
+  }
+  if (dragging) { updateStats(); saveState(); }
+  dragging = null;
+}
+
+canvas.addEventListener('click', e => {
+  if (e.target.closest('.task')) return;
+  selected = null;
+  document.querySelectorAll('.task').forEach(el => el.classList.remove('selected'));
+});
+
+/* ── Add task ── */
+function addTask() {
+  const inp  = document.getElementById('tinput');
+  const text = inp.value.trim();
+  if (!text) return;
+  const id   = 'u' + (idCounter++);
+  const task = { id, text, px:50, py:50 };
+  tasks.push(task);
+  createEl(task);
+  selectTask(id);
+  inp.value = ''; inp.focus();
+  updateStats(); saveState();
+}
+
+/* ── Reset ── */
+function resetDefault() {
+  if (!confirm('現在のプロジェクトをリセットします。よろしいですか？')) return;
+  canvas.querySelectorAll('.task').forEach(el => el.remove());
+  tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+  idCounter = 200; selected = null;
+  tasks.forEach(t => createEl(t));
+  updateStats(); saveState();
+}
+
+/* ── Key ── */
+document.getElementById('tinput').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+/* ================================================================
+   Init
+================================================================ */
+initProjects();
+renderProject(currentProject);
+</script>
+</body>
+</html>
